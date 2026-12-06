@@ -5,7 +5,7 @@
 **このマニュアルに書いてあること**: 何を，どの順で，どのコマンドで実行するか．
 **このマニュアルに書いていないこと**: 用語の意味と背景．AIエージェントと一緒に開発するための用語ガイドを参照してください．
 
-**入力先の見分け方**: `/init-project` などのPromptや「Skillを使ってください」という依頼は **Copilot Chat** に入力します．`bash`・`gh`・`git`・`./gradlew` で始まるコマンドは，原則としてリポジトリの **ターミナル（Git Bash）** で実行します．「AIが実行する確認コマンド」と記したものは学生が入力する必要はありません．GitHubの画面で行う操作はその都度明記します．
+**入力先の見分け方**: `/init-project` などのPromptや「Skillを使ってください」という依頼は **Copilot Chat** に入力します．`bash`・`gh`・`git`・`gradle` で始まるコマンドは，原則としてリポジトリの **ターミナル（Git Bash）** で実行します．「AIが実行する確認コマンド」と記したものは学生が入力する必要はありません．GitHubの画面で行う操作はその都度明記します．
 
 Copilotがコマンドやスクリプトの実行許可を求める場合は，先に表示される**実行の目的・対象・コマンド・変更や投稿の有無**を読んでから判断してください．説明がない，または意図が分からない場合は，許可する前にCopilot Chatで確認してください．
 
@@ -25,8 +25,8 @@ Copilotがコマンドやスクリプトの実行許可を求める場合は，�
 | 1. 初期化 | `/init-project`，`init-project.sh` | `docs/project.md` のプロジェクト設定 |
 | 2. ブレインストーミング | `/brainstorm`，`docs/project.md` | `docs/temp/brainstorm/*.md`(下書き) |
 | 3a. タスク分割 | `/plan-issues`，テンプレート制約 | `docs/temp/issues.md`(下書き) |
-| 3b. Issue 登録 | Issue Form，登録スクリプト | **GitHub Issue** |
-| 4. 実装と PR | `implement-issue` Skill，`/prepare-pr` | コード，テスト，コミット，**GitHub PR** |
+| 3b. Issue 登録 | Issue Form，登録スクリプト（register-from-file.sh） | **GitHub Issue** |
+| 4. 実装と PR | `ready.sh`，`implement-issue` Skill，`/prepare-pr`，`create-pr.sh` | コード，テスト，コミット，**GitHub PR** |
 | 5. レビュー | PR テンプレート，CI，`/review-pr` | PR 本文，コメント，承認，CI 結果 |
 | 6. デバッグ | `debug` Skill，テスト，ログ | 回帰テスト，修正 PR |
 
@@ -91,7 +91,7 @@ bash scripts/harness/init-project.sh --initialize
 
 - `docs/project.md` の `PROJECT-CONFIG` に，検出された `repository_name`，`app_name`，`app_dir` が記録されている．
 - `## 開発者（GitHub名）` に，取得した最新の Collaborator のGitHub ID一覧が記録されている．
-- `app_dir` のフォルダで `./gradlew test` が成功している．
+- `app_dir` のフォルダで `gradle test` が成功している．
 - 以降の `/brainstorm`，`/plan-issues`，Skill，CI は `app_dir` をアプリフォルダとして利用する．
 
 ### リポジトリハーネス
@@ -342,18 +342,18 @@ Issue の AC を満たすことを，自動テストと必要に応じたブラ�
 
 #### 実行コマンド
 
-**入力先: ターミナル（Git Bash）．`./gradlew` は `app_dir` へ移動してから実行します．**
+**入力先: ターミナル（Git Bash）．`gradle` は `app_dir` へ移動してから実行します．**
 
 ```bash
 git diff
 source scripts/lib/project-config.sh
 APP_DIR="$(project_app_dir docs/project.md)"
 cd "$APP_DIR"
-./gradlew test
-./gradlew bootRun
+gradle test
+gradle bootRun
 ```
 
-`./gradlew test` が成功したら，`./gradlew bootRun` を起動したままブラウザで **Issue の AC に対応する操作**を行い，期待する画面・データになることを確認します(例: 満室の AC なら，定員まで参加した後に追加参加を試す)．終了は `Ctrl+C`．
+`gradle test` が成功したら，`gradle bootRun` を起動したままブラウザで **Issue の AC に対応する操作**を行い，期待する画面・データになることを確認します(例: 満室の AC なら，定員まで参加した後に追加参加を試す)．終了は `Ctrl+C`．
 
 #### 次の工程
 
@@ -366,7 +366,7 @@ AC の確認結果とテスト結果を含む PR 本文の下書きを作成し�
 #### 実施の流れ
 
 1. `/prepare-pr` を選ぶ．
-2. 実装内容，AC ごとの確認結果，`./gradlew test` の結果を順に回答する．
+2. 実装内容，AC ごとの確認結果，`gradle test` の結果を順に回答する．
 3. 作成された `docs/temp/pr-<Issue番号>.md` を確認する．
 
 #### 入力例
@@ -379,7 +379,7 @@ Copilot Chat の入力欄で，`/prepare-pr` を選んでから次のように�
 /prepare-pr このブランチの PR 本文を作成したいです．
 ```
 
-この Prompt は，まず「何を実装したか，どこで苦労したか」を聞き，次に AC ごとの確認結果，最後に `./gradlew test` の結果を確認します．
+この Prompt は，まず「何を実装したか，どこで苦労したか」を聞き，次に AC ごとの確認結果，最後に `gradle test` の結果を確認します．
 
 ### 5-5. Pull Request を登録する(スクリプト:create-pr.sh)
 
@@ -408,8 +408,8 @@ GitHub APIの一時的なエラーでPR作成後のMilestone設定だけが失�
 #### 登録後の確認
 
 - コードとテストの差分を自分で説明できる．
-- `./gradlew test` が成功している．
-- Web UI を変更した場合は `./gradlew bootRun` で AC を確認した．
+- `gradle test` が成功している．
+- Web UI を変更した場合は `gradle bootRun` で AC を確認した．
 - PR 本文に関連 Issue，変更内容，AC 確認結果，テスト結果がある．
 - PRに関連Issueと同じMilestoneが設定されている．
 
@@ -490,7 +490,7 @@ AI は確認結果を「必須（マージ前に対応が必要）」「質問�
 
 ```text
 debug Skill を使ってください．
-Issue #12 の AC は「満室なら追加参加できない」ですが，./gradlew test で次の失敗が出ました: (エラー全文を貼る)
+Issue #12 の AC は「満室なら追加参加できない」ですが，gradle test で次の失敗が出ました: (エラー全文を貼る)
 ```
 
 Skill は「期待結果／実際の結果／再現手順／原因候補／候補を区別する確認」を分けて示します．コードを変更する前に，原因，修正範囲，再発防止テストを確認し，承認してから修正を依頼しましょう．
@@ -509,7 +509,7 @@ Skill は「期待結果／実際の結果／再現手順／原因候補／候�
 - 失敗を再現できた，または再現できない理由を説明できる．
 - 修正の理由を説明できる．
 - 同じ失敗を防ぐ回帰テストがある．
-- `./gradlew test` と影響する AC の確認をやり直した．
+- `gradle test` と影響する AC の確認をやり直した．
 
 ### 残すもの
 
@@ -567,8 +567,6 @@ Issue・PRのGitHubリンクにマウスを重ねると，本文やコメント�
 
 ```bash
 bash scripts/report/open-weekly-summary.sh
-bash scripts/report/open-weekly-summary.sh --student fukuyasu
-bash scripts/report/open-weekly-summary.sh docs/weekly-summary-data/fukuyasu/lec06.json
 ```
 
 ### 振り返る観点
@@ -609,7 +607,7 @@ bash scripts/report/open-weekly-summary.sh docs/weekly-summary-data/fukuyasu/lec
 | Issue 登録 | 実施の流れ／実行コマンド／登録後の確認 | `bash scripts/issue/register-from-file.sh docs/temp/issues.md` | ターミナル（Git Bash） |
 | ブランチ作成 | 実施の流れ／実行コマンド／次の工程 | `bash scripts/issue/ready.sh` | ターミナル（Git Bash） |
 | 実装計画 | 実施の流れ／入力例／承認後の作業 | `implement-issue Skill を使って…` | Copilot Chat |
-| テストと動作確認 | 実施の流れ／実行コマンド／確認できた状態 | `app_dir` のフォルダで `./gradlew test`，`./gradlew bootRun` | ターミナル（Git Bash） |
+| テストと動作確認 | 実施の流れ／実行コマンド／確認できた状態 | `app_dir` のフォルダで `gradle test`，`gradle bootRun` | ターミナル（Git Bash） |
 | PR 本文作成 | 実施の流れ／入力例／次の工程 | `/prepare-pr このブランチの PR 本文を作成したいです．` | Copilot Chat |
 | PR 登録 | 実施の流れ／実行コマンド／登録後の確認 | `bash scripts/pr/create-pr.sh lec06` | ターミナル（Git Bash） |
 | レビュー | 実施の流れ／入力例／マージ前の確認 | `/review-pr` | Copilot Chat |
@@ -649,7 +647,7 @@ bash scripts/report/open-weekly-summary.sh docs/weekly-summary-data/fukuyasu/lec
 | PR 登録 | `scripts/pr/create-pr.sh` | ブランチ名，追跡済みの未コミット変更，PR 本文ファイル，関連 Issue，既存Milestoneとの一致を検査する．成功時は `git push` と Milestone付きの `gh pr create` を実行する． |
 | PR 本文の GitHub 側検査 | `.github/workflows/validate-pr-body.yml` | `pull_request_target` で default branch 側の `scripts/pr/validate-body.sh --stdin --check-related-issues` を実行する．PR 側の検査スクリプトは実行しない． |
 | 初期化 | `scripts/harness/init-project.sh` | SSH remote，GitHub CLI 認証，Collaborator 一覧，Spring Bootアプリの自動検出，Gradleテストを検査し，`repository_name`・`app_name`・`app_dir` と開発者一覧を更新する．Collaborator が0人なら停止し，main 保護設定が確認できない場合は警告する． |
-| 自動テスト | `.github/workflows/ci.yml` | Pull Request 作成時と `main` への push 時に，`docs/project.md` の `app_dir` を読み，そのフォルダで `./gradlew test` を実行する． |
+| 自動テスト | `.github/workflows/ci.yml` | Pull Request 作成時と `main` への push 時に，`docs/project.md` の `app_dir` を読み，そのフォルダで `gradle test` を実行する． |
 | テンプレート同期 | `scripts/harness/generate-template-harness.sh` | `docs/template-constraints.md` の `HARNESS-CONFIG` から，Issue Form，PR テンプレート，PR 本文検査 Action，`scripts/lib/markdown-format.sh` を生成する． |
 | 週次振り返りの集計 | `scripts/report/weekly-summary.sh`，`scripts/report/weekly-summary-ui.js`，`scripts/report/server-weekly-summary.ps1` | 既存Milestoneを指定し，未割当または複数assigneeのIssue・PRがあれば集計を停止する．Milestone別JSONをバックアップして差し替え，閲覧用HTMLとスプレッドシート貼り付け用のタブ区切り概要を生成する．DoD自己評価とClose済み担当PRごとのAI利用をJSONへ保存する． |
 
